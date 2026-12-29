@@ -12,7 +12,11 @@ WITH requested_order(title, watch_order) AS (
 UPDATE public.dramas AS drama
 SET watch_order = requested_order.watch_order
 FROM requested_order
-WHERE drama.title = requested_order.title
+WHERE drama.title ILIKE '%' || requested_order.title || '%'
   AND drama.user_id = 'REPLACE_WITH_YOUR_USER_UUID'::uuid
-  AND COALESCE(LEFT(drama.completed_at::text, 4), LEFT(drama.year_watched::text, 4)) = '2026'
+  AND COALESCE(
+    NULLIF(LEFT(drama.completed_at::text, 4), ''),
+    NULLIF(LEFT(drama.year_watched::text, 4), ''),
+    NULLIF(LEFT(drama.year_released::text, 4), '')
+  ) = '2026'
 RETURNING drama.title, drama.watch_order;
