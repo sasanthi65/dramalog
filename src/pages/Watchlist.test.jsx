@@ -182,6 +182,84 @@ describe("Watchlist", () => {
     expect(titles).toEqual(["February Finish", "March Finish", "June Finish"]);
   });
 
+  it("uses manual watched order ahead of dates for dramas in the same year", async () => {
+    mockGetDramas.mockResolvedValue({
+      data: [
+        {
+          id: "1",
+          title: "Dear X",
+          status: "completed",
+          year_watched: "2026",
+          completed_at: "2026-08-01",
+          watch_order: 1,
+        },
+        {
+          id: "2",
+          title: "Teach You a Lesson",
+          status: "completed",
+          year_watched: "2026",
+          completed_at: "2026-01-01",
+          watch_order: 2,
+        },
+        {
+          id: "3",
+          title: "See You at Work Tomorrow",
+          status: "completed",
+          year_watched: "2026",
+          completed_at: "2026-07-01",
+          watch_order: 3,
+        },
+        {
+          id: "4",
+          title: "My Royal Nemesis",
+          status: "completed",
+          year_watched: "2026",
+          completed_at: "2026-06-01",
+          watch_order: 4,
+        },
+        {
+          id: "5",
+          title: "Remarried Empress",
+          status: "completed",
+          year_watched: "2026",
+          completed_at: "2026-05-01",
+          watch_order: 5,
+        },
+        {
+          id: "6",
+          title: "Love in Disguise",
+          status: "completed",
+          year_watched: "2026",
+          completed_at: "2026-04-01",
+          watch_order: 6,
+        },
+        {
+          id: "7",
+          title: "Study Group",
+          status: "completed",
+          year_watched: "2026",
+          completed_at: "2026-03-01",
+          watch_order: 7,
+        },
+      ],
+      error: null,
+    });
+
+    render(<Watchlist user={{ email: "user@example.com" }} showToast={vi.fn()} />);
+    await screen.findByText("Dear X");
+
+    const titles = screen.getAllByRole("heading", { level: 3 }).map((node) => node.textContent);
+    expect(titles).toEqual([
+      "Dear X",
+      "Teach You a Lesson",
+      "See You at Work Tomorrow",
+      "My Royal Nemesis",
+      "Remarried Empress",
+      "Love in Disguise",
+      "Study Group",
+    ]);
+  });
+
   it("features trending K-dramas from TMDb in the banner", async () => {
     mockGetTrending.mockResolvedValue({
       data: [

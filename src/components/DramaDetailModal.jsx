@@ -32,6 +32,7 @@ export default function DramaDetailModal({ drama, onUpdated, onProgressUpdated, 
     status: drama.status,
     year_watched: drama.year_watched || "",
     completed_at: drama.completed_at || "",
+    watch_order: drama.watch_order ?? "",
     rating: drama.rating || "",
     review: drama.review || "",
     total_episodes: drama.total_episodes || "",
@@ -267,6 +268,12 @@ export default function DramaDetailModal({ drama, onUpdated, onProgressUpdated, 
     const editedCompletedAt = editData.status === "completed"
       ? editData.completed_at || (drama.status !== "completed" ? getLocalDateString() : null)
       : null;
+    const parsedWatchOrder = Number(editData.watch_order);
+    const editedWatchOrder = editData.status === "completed"
+      && Number.isInteger(parsedWatchOrder)
+      && parsedWatchOrder > 0
+      ? parsedWatchOrder
+      : null;
 
     const updatePayload = {
       title: editData.title,
@@ -279,6 +286,7 @@ export default function DramaDetailModal({ drama, onUpdated, onProgressUpdated, 
         ? editedCompletedAt.slice(0, 4)
         : editData.year_watched || null,
       completed_at: editedCompletedAt,
+      watch_order: editedWatchOrder,
       rating: editData.rating ? parseInt(editData.rating) : null,
       review: editData.review || null,
       total_episodes: editedTotal,
@@ -693,15 +701,32 @@ export default function DramaDetailModal({ drama, onUpdated, onProgressUpdated, 
             </div>
 
             {editData.status === "completed" ? (
-              <div className="field">
-                <label htmlFor="detail-completed-at">Completed on</label>
-                <input
-                  id="detail-completed-at"
-                  type="date"
-                  value={editData.completed_at}
-                  onChange={(e) => setEditData({ ...editData, completed_at: e.target.value })}
-                />
-              </div>
+              <>
+                <div className="field">
+                  <label htmlFor="detail-completed-at">Completed on</label>
+                  <input
+                    id="detail-completed-at"
+                    type="date"
+                    value={editData.completed_at}
+                    onChange={(e) => setEditData({ ...editData, completed_at: e.target.value })}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="detail-watch-order">Manual watched order</label>
+                  <input
+                    id="detail-watch-order"
+                    type="number"
+                    min="1"
+                    step="1"
+                    value={editData.watch_order}
+                    onChange={(e) => setEditData({ ...editData, watch_order: e.target.value })}
+                    placeholder="Optional"
+                  />
+                  <p className="modal-form__hint">
+                    Lower numbers appear earlier when sorting by watched order.
+                  </p>
+                </div>
+              </>
             ) : null}
 
             <div className="modal-form__grid">

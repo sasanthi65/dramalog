@@ -156,6 +156,20 @@ export default function Watchlist({ user, showToast }) {
         return leadA.localeCompare(leadB) || (a.title || "").localeCompare(b.title || "");
       }
       if (sortOrder === "watched") {
+        const yearA = getDramaWatchYear(a);
+        const yearB = getDramaWatchYear(b);
+        const manualOrderA = Number(a.watch_order);
+        const manualOrderB = Number(b.watch_order);
+        const hasManualOrderA = Number.isInteger(manualOrderA) && manualOrderA > 0;
+        const hasManualOrderB = Number.isInteger(manualOrderB) && manualOrderB > 0;
+
+        if (yearA === yearB && (hasManualOrderA || hasManualOrderB)) {
+          if (hasManualOrderA && hasManualOrderB) {
+            return manualOrderA - manualOrderB || (a.title || "").localeCompare(b.title || "");
+          }
+          return hasManualOrderA ? -1 : 1;
+        }
+
         const dateA = getDramaWatchDateSortKey(a);
         const dateB = getDramaWatchDateSortKey(b);
         if (!dateA || !dateB) {

@@ -257,6 +257,29 @@ describe("DramaDetailModal episode tracking", () => {
     );
   });
 
+  it("saves a positive manual watched order for completed dramas", async () => {
+    const completedDrama = {
+      ...watchingDrama,
+      status: "completed",
+      completed_at: "2026-02-01",
+      watch_order: null,
+    };
+    updateDrama.mockResolvedValue({ data: [completedDrama], error: null });
+    renderModal(completedDrama);
+
+    fireEvent.click(screen.getByText("Edit"));
+    fireEvent.change(screen.getByLabelText("Manual watched order"), {
+      target: { value: "1" },
+    });
+    fireEvent.click(screen.getByText("Save changes"));
+    await act(async () => {});
+
+    expect(updateDrama).toHaveBeenCalledWith(
+      "drama-1",
+      expect.objectContaining({ watch_order: 1 })
+    );
+  });
+
   it("relinks a drama that has no TMDb id, then saves its cast", async () => {
     mockFindShowByTitle.mockResolvedValue({ data: { id: 230923 }, error: null });
     mockGetShowDetails.mockResolvedValue({
