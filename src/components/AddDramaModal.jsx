@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { addDrama } from "../lib/supabase";
 import { extractMainCast } from "../lib/tmdb";
+import { getLocalDateString } from "../lib/dramaDates";
 import "./Modal.css";
 
 const TMDB_API_KEY = import.meta.env.VITE_TMDB_API_KEY;
@@ -13,7 +14,7 @@ export default function AddDramaModal({ userId, initialResult, onDramaAdded, onC
   // Arriving from the trending banner skips straight to the details form.
   const [selectedResult, setSelectedResult] = useState(initialResult || null);
   const [status, setStatus] = useState("completed");
-  const [yearWatched, setYearWatched] = useState(new Date().getFullYear().toString());
+  const [completedAt, setCompletedAt] = useState(getLocalDateString);
   const [rating, setRating] = useState("");
   const [review, setReview] = useState("");
   const [totalEpisodes, setTotalEpisodes] = useState(
@@ -123,7 +124,8 @@ export default function AddDramaModal({ userId, initialResult, onDramaAdded, onC
       synopsis: selectedResult.overview,
       genres: genres.length > 0 ? genres : null,
       year_released: selectedResult.first_air_date ? parseInt(selectedResult.first_air_date.split("-")[0]) : null,
-      year_watched: yearWatched,
+      year_watched: status === "completed" ? completedAt.slice(0, 4) : null,
+      completed_at: status === "completed" ? completedAt : null,
       status: status,
       rating: rating ? parseInt(rating) : null,
       review: review || null,
@@ -250,15 +252,17 @@ export default function AddDramaModal({ userId, initialResult, onDramaAdded, onC
                   </select>
                 </div>
 
-                <div className="field">
-                  <label htmlFor="add-drama-year">Year watched</label>
-                  <input
-                    id="add-drama-year"
-                    type="number"
-                    value={yearWatched}
-                    onChange={(e) => setYearWatched(e.target.value)}
-                  />
-                </div>
+                {status === "completed" ? (
+                  <div className="field">
+                    <label htmlFor="add-drama-completed-at">Completed on</label>
+                    <input
+                      id="add-drama-completed-at"
+                      type="date"
+                      value={completedAt}
+                      onChange={(e) => setCompletedAt(e.target.value)}
+                    />
+                  </div>
+                ) : null}
               </div>
 
               <div className="modal-form__grid">

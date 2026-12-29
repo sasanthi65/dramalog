@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import AddDramaModal from "./AddDramaModal";
 import { addDrama } from "../lib/supabase";
+import { getLocalDateString } from "../lib/dramaDates";
 
 vi.mock("../lib/supabase", () => ({
   addDrama: vi.fn(),
@@ -98,7 +99,12 @@ describe("AddDramaModal", () => {
 
     await waitFor(() => {
       expect(addDrama).toHaveBeenCalledWith(
-        expect.objectContaining({ total_episodes: 16, episodes_watched: 16 })
+        expect.objectContaining({
+          total_episodes: 16,
+          episodes_watched: 16,
+          completed_at: getLocalDateString(),
+          year_watched: getLocalDateString().slice(0, 4),
+        })
       );
     });
   });
@@ -123,6 +129,7 @@ describe("AddDramaModal", () => {
     fireEvent.change(screen.getByLabelText("Status"), { target: { value: "watching" } });
 
     expect(screen.getByLabelText("Episodes watched")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Completed on")).not.toBeInTheDocument();
   });
 
   it("shows an error when searching without a title", () => {

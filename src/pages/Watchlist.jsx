@@ -5,6 +5,7 @@ import { getTrendingKdramas, getShowDetails, tmdbImage } from "../lib/tmdb";
 import AppShell from "../components/AppShell";
 import AddDramaModal from "../components/AddDramaModal";
 import DramaDetailModal from "../components/DramaDetailModal";
+import { getDramaWatchDateSortKey, getDramaWatchYear } from "../lib/dramaDates";
 import "./Watchlist.css";
 
 const statusOptions = [
@@ -63,7 +64,7 @@ export default function Watchlist({ user, showToast }) {
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
-  const [sortOrder, setSortOrder] = useState("year");
+  const [sortOrder, setSortOrder] = useState("watched");
   const [yearFilter, setYearFilter] = useState("all");
   const [showAddModal, setShowAddModal] = useState(false);
   const [selectedDrama, setSelectedDrama] = useState(null);
@@ -118,7 +119,7 @@ export default function Watchlist({ user, showToast }) {
   const availableYears = useMemo(() => {
     const years = new Set();
     dramas.forEach((drama) => {
-      const year = String(drama.year_watched ?? drama.year_released ?? "").split("-")[0];
+      const year = getDramaWatchYear(drama);
       if (year) years.add(year);
     });
     return [...years].sort((a, b) => b.localeCompare(a));
@@ -135,7 +136,7 @@ export default function Watchlist({ user, showToast }) {
       const searchableText =
         `${d.title || ""} ${d.year_watched || ""} ${d.year_released || ""} ${castText}`.toLowerCase();
       const matchesSearch = !query || searchableText.includes(query);
-      const dramaYear = String(d.year_watched ?? d.year_released ?? "").split("-")[0];
+      const dramaYear = getDramaWatchYear(d);
       const matchesYear = yearFilter === "all" || dramaYear === yearFilter;
 
       return matchesStatus && matchesSearch && matchesYear;
@@ -153,6 +154,14 @@ export default function Watchlist({ user, showToast }) {
         const leadB = b.main_cast?.[0]?.name || "";
         if (!leadA !== !leadB) return leadA ? -1 : 1;
         return leadA.localeCompare(leadB) || (a.title || "").localeCompare(b.title || "");
+      }
+      if (sortOrder === "watched") {
+        const dateA = getDramaWatchDateSortKey(a);
+        const dateB = getDramaWatchDateSortKey(b);
+        if (!dateA || !dateB) {
+          return dateA ? -1 : dateB ? 1 : (a.title || "").localeCompare(b.title || "");
+        }
+        return dateA.localeCompare(dateB) || (a.title || "").localeCompare(b.title || "");
       }
       const yearA = Number(String(a.year_watched ?? a.year_released ?? 0).split("-")[0]);
       const yearB = Number(String(b.year_watched ?? b.year_released ?? 0).split("-")[0]);
@@ -565,7 +574,8 @@ export default function Watchlist({ user, showToast }) {
                   onChange={(event) => applySortOrder(event.target.value)}
                   aria-label="Sort dramas"
                 >
-                  <option value="year">Default sort</option>
+                  <option value="watched">Watched order (oldest first)</option>
+                  <option value="year">Year</option>
                   <option value="rating">Rating</option>
                   <option value="title">Title</option>
                   <option value="actor">Lead actor</option>
@@ -650,7 +660,7 @@ export default function Watchlist({ user, showToast }) {
                       ) : null}
                       <h3 className="drama-card__title">{drama.title}</h3>
                       <p className="drama-card__meta">
-                        {String(drama.year_watched ?? drama.year_released ?? "Year unknown").split("-")[0]}
+                        {getDramaWatchYear(drama) || "Year unknown"}
                         {drama.genres?.length ? ` • ${drama.genres[0]}` : ""}
                         {drama.status === "watching" && drama.total_episodes
                           ? ` • Ep ${Number(drama.episodes_watched) || 0}/${drama.total_episodes}`

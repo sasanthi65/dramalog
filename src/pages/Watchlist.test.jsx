@@ -147,6 +147,41 @@ describe("Watchlist", () => {
     ]);
   });
 
+  it("sorts completed dramas by exact dates and legacy watched months", async () => {
+    mockGetDramas.mockResolvedValue({
+      data: [
+        {
+          id: "1",
+          title: "June Finish",
+          status: "completed",
+          year_watched: "2024",
+          completed_at: "2024-06-18",
+        },
+        {
+          id: "2",
+          title: "March Finish",
+          status: "completed",
+          year_watched: "2024-03",
+          completed_at: null,
+        },
+        {
+          id: "3",
+          title: "February Finish",
+          status: "completed",
+          year_watched: "2024",
+          completed_at: "2024-02-20",
+        },
+      ],
+      error: null,
+    });
+
+    render(<Watchlist user={{ email: "user@example.com" }} showToast={vi.fn()} />);
+    await screen.findByText("June Finish");
+
+    const titles = screen.getAllByRole("heading", { level: 3 }).map((node) => node.textContent);
+    expect(titles).toEqual(["February Finish", "March Finish", "June Finish"]);
+  });
+
   it("features trending K-dramas from TMDb in the banner", async () => {
     mockGetTrending.mockResolvedValue({
       data: [

@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import DramaDetailModal from "./DramaDetailModal";
 import { updateDrama } from "../lib/supabase";
+import { getLocalDateString } from "../lib/dramaDates";
 
 vi.mock("../lib/supabase", () => ({
   updateDrama: vi.fn(),
@@ -108,11 +109,12 @@ describe("DramaDetailModal episode tracking", () => {
       ...watchingDrama,
       status: "completed",
       episodes_watched: 16,
-      year_watched: "2024",
+      year_watched: getLocalDateString().slice(0, 4),
+      completed_at: getLocalDateString(),
     };
     const onProgressUpdated = vi.fn();
     updateDrama.mockResolvedValue({ data: [completedDrama], error: null });
-    renderModal({ ...watchingDrama, year_watched: "2024" }, { onProgressUpdated });
+    renderModal(watchingDrama, { onProgressUpdated });
 
     fireEvent.click(screen.getByLabelText("One episode forward"));
     fireEvent.click(screen.getByRole("button", { name: "Mark as Completed" }));
@@ -126,18 +128,38 @@ describe("DramaDetailModal episode tracking", () => {
     expect(updateDrama).toHaveBeenCalledWith("drama-1", {
       status: "completed",
       episodes_watched: 16,
-      year_watched: "2024",
+      year_watched: getLocalDateString().slice(0, 4),
+      completed_at: getLocalDateString(),
     });
     expect(onProgressUpdated).toHaveBeenCalledWith(completedDrama);
   });
 
+  it("fills the known episode total when completed before reaching the final episode", async () => {
+    const twelveEpisodeDrama = {
+      ...watchingDrama,
+      total_episodes: 12,
+      episodes_watched: 4,
+    };
+    renderModal(twelveEpisodeDrama);
+
+    fireEvent.click(screen.getByRole("button", { name: "Mark as Completed" }));
+    await act(async () => {});
+
+    expect(updateDrama).toHaveBeenCalledWith(
+      "drama-1",
+      expect.objectContaining({ status: "completed", episodes_watched: 12 })
+    );
+  });
+
   it("uses the current year when a completed drama has no recorded watch year", async () => {
     const yearWatched = String(new Date().getFullYear());
+    const completedAt = getLocalDateString();
     const completedDrama = {
       ...watchingDrama,
       total_episodes: null,
       status: "completed",
       year_watched: yearWatched,
+      completed_at: completedAt,
     };
     updateDrama.mockResolvedValue({ data: [completedDrama], error: null });
     renderModal({ ...watchingDrama, total_episodes: null, year_watched: null });
@@ -149,6 +171,7 @@ describe("DramaDetailModal episode tracking", () => {
       status: "completed",
       episodes_watched: 12,
       year_watched: yearWatched,
+      completed_at: completedAt,
     });
   });
 
@@ -209,6 +232,28 @@ describe("DramaDetailModal episode tracking", () => {
     expect(updateDrama).toHaveBeenCalledWith(
       "drama-1",
       expect.objectContaining({ status: "completed", episodes_watched: 16, total_episodes: 16 })
+    );
+  });
+
+  it("does not save more watched episodes than the drama has", async () => {
+    const twelveEpisodeDrama = {
+      ...watchingDrama,
+      total_episodes: 12,
+      episodes_watched: 4,
+    };
+    updateDrama.mockResolvedValue({ data: [twelveEpisodeDrama], error: null });
+    renderModal(twelveEpisodeDrama);
+
+    fireEvent.click(screen.getByText("Edit"));
+    const watchedInput = screen.getByLabelText("Episodes watched");
+    expect(watchedInput).toHaveAttribute("max", "12");
+    fireEvent.change(watchedInput, { target: { value: "24" } });
+    fireEvent.click(screen.getByText("Save changes"));
+    await act(async () => {});
+
+    expect(updateDrama).toHaveBeenCalledWith(
+      "drama-1",
+      expect.objectContaining({ total_episodes: 12, episodes_watched: 12 })
     );
   });
 

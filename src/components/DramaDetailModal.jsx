@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { updateDrama, deleteDrama } from "../lib/supabase";
 import { extractMainCast, findShowByTitle, getShowDetails, tmdbImage } from "../lib/tmdb";
+import { getLocalDateString } from "../lib/dramaDates";
 import "./Modal.css";
 
 const TMDB_API_KEY = import.meta.env.VITE_TMDB_API_KEY;
@@ -30,6 +31,7 @@ export default function DramaDetailModal({ drama, onUpdated, onProgressUpdated, 
     year_released: drama.year_released || "",
     status: drama.status,
     year_watched: drama.year_watched || "",
+    completed_at: drama.completed_at || "",
     rating: drama.rating || "",
     review: drama.review || "",
     total_episodes: drama.total_episodes || "",
@@ -96,13 +98,15 @@ export default function DramaDetailModal({ drama, onUpdated, onProgressUpdated, 
     setCompletionSaving(true);
     setCompletionError("");
     clearTimeout(saveTimer.current);
+    const completedAt = getLocalDateString();
 
     let completedDrama;
     try {
       const { data, error: saveError } = await updateDrama(drama.id, {
         status: "completed",
-        episodes_watched: totalEpisodes || episodesWatched,
-        year_watched: drama.year_watched || new Date().getFullYear().toString(),
+        episodes_watched: totalEpisodes > 0 ? totalEpisodes : episodesWatched,
+        year_watched: completedAt.slice(0, 4),
+        completed_at: completedAt,
       });
 
       if (saveError || !data?.[0]) {
@@ -253,11 +257,16 @@ export default function DramaDetailModal({ drama, onUpdated, onProgressUpdated, 
     setSubmitting(true);
     setError("");
 
-    const editedTotal = editData.total_episodes ? parseInt(editData.total_episodes) : null;
+    const parsedTotal = Number.parseInt(editData.total_episodes, 10);
+    const editedTotal = Number.isFinite(parsedTotal) ? Math.max(parsedTotal, 0) : null;
     // Marking something completed implies every episode was watched.
+    const enteredWatched = Number.parseInt(editData.episodes_watched, 10) || 0;
     const editedWatched = editData.status === "completed"
-      ? editedTotal || 0
-      : editData.episodes_watched ? parseInt(editData.episodes_watched) : 0;
+      ? editedTotal > 0 ? editedTotal : 0
+      : Math.min(Math.max(enteredWatched, 0), editedTotal > 0 ? editedTotal : Infinity);
+    const editedCompletedAt = editData.status === "completed"
+      ? editData.completed_at || (drama.status !== "completed" ? getLocalDateString() : null)
+      : null;
 
     const updatePayload = {
       title: editData.title,
@@ -266,7 +275,10 @@ export default function DramaDetailModal({ drama, onUpdated, onProgressUpdated, 
       genres: editData.genres.length > 0 ? editData.genres : null,
       year_released: editData.year_released ? parseInt(editData.year_released) : null,
       status: editData.status,
-      year_watched: editData.year_watched || null,
+      year_watched: editedCompletedAt
+        ? editedCompletedAt.slice(0, 4)
+        : editData.year_watched || null,
+      completed_at: editedCompletedAt,
       rating: editData.rating ? parseInt(editData.rating) : null,
       review: editData.review || null,
       total_episodes: editedTotal,
@@ -457,8 +469,8 @@ export default function DramaDetailModal({ drama, onUpdated, onProgressUpdated, 
                 ) : null}
               </article>
               <article>
-                <p>Watched in</p>
-                <strong>{drama.year_watched || "Not recorded"}</strong>
+                <p>{drama.completed_at ? "Completed on" : "Watched in"}</p>
+                <strong>{drama.completed_at || drama.year_watched || "Not recorded"}</strong>
               </article>
               {isCompleted && totalEpisodes > 0 ? (
                 <article>
@@ -680,6 +692,18 @@ export default function DramaDetailModal({ drama, onUpdated, onProgressUpdated, 
               </div>
             </div>
 
+            {editData.status === "completed" ? (
+              <div className="field">
+                <label htmlFor="detail-completed-at">Completed on</label>
+                <input
+                  id="detail-completed-at"
+                  type="date"
+                  value={editData.completed_at}
+                  onChange={(e) => setEditData({ ...editData, completed_at: e.target.value })}
+                />
+              </div>
+            ) : null}
+
             <div className="modal-form__grid">
               <div className="field">
                 <label htmlFor="detail-total-episodes">Total episodes</label>
@@ -700,6 +724,7 @@ export default function DramaDetailModal({ drama, onUpdated, onProgressUpdated, 
                     id="detail-episodes-watched"
                     type="number"
                     min="0"
+                    max={Number(editData.total_episodes) > 0 ? editData.total_episodes : undefined}
                     value={editData.episodes_watched}
                     onChange={(e) => setEditData({ ...editData, episodes_watched: e.target.value })}
                     placeholder="0"
